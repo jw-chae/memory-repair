@@ -6,12 +6,3 @@ data/
 tools/
 figures/
 analysis/review/
-final_figures/main/*.pdf
-final_figures/main/*.png
-final_figures/main/*.svg
-final_figures/main/*.csv
-final_figures/main/*.meta.json
-final_figures/revision/*.pdf
-final_figures/revision/*.png
-final_figures/revision/*.svg
-final_figures/revision/*.csv

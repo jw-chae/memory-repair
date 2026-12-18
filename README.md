@@ -5,10 +5,10 @@ Code for *When Does a Memory Descendant Need Repair? Structural Lineage vs. Stal
 
 ![Overview of structural lineage, update sensitivity, and stale stored state](assets/fig1_three_objects.png)
 
-This repository contains the complete code for the study: the memory lifecycle simulator, repair operator,
+This repository contains the code for the study: the memory lifecycle simulator, repair operator,
 provenance conditions, episode and stress-family generators, experiment runners (`src/`, `configs/`, `prompts/`),
-evaluation/simulation/ablation scripts (`analysis/`), and the five main-paper figure scripts (`final_figures/`).
-Logged model runs (`runs/`) and the external MemoryAgentBench parquet are not redistributed here.
+and evaluation/simulation/ablation scripts (`analysis/`).
+Logged model runs (`runs/`), figure plotting scripts, and the external MemoryAgentBench parquet are not redistributed here.
 
 ## Quick checks (no model calls)
 
@@ -65,7 +65,6 @@ arbitrary truth-table, and 3-valued numeric rule families (`analysis/review/theo
 | `src/run_closed.py`, `src/run_depth.py`, `src/run_second.py`, `src/run.py` | Controlled-testbed experiment runners (closed-loop, depth sweep, delay sweep, edge perturbations). |
 | `src/layerb*.py` | Public multi-hop and single-hop MemoryAgentBench runners (`layerb_prov2.py` for LLM attribution). |
 | `analysis/*.py` | Closed-loop/replay evaluators, bootstrap summarizers, `theorem_check.py` (Table 8), `phaseA_ablation.py` (§5.1), `prior_methods.py` (`MEMOREPAIR` min-cut, App. F), `cost_and_graph_stats.py` (App. E/H), `stronger_models.py` (App. I), and `public_summary.py` (App. D). |
-| `final_figures/` | Plotting scripts for the five main-paper figures: `main/fig1_three_objects.py` (Fig. 1), `main/fig2_provenance_comparison.py` (Fig. 2), `revision/fig_closed_loop.py` (Fig. 3), `main/fig3_public_validity.py` (Fig. 4), and `revision/fig_public_llm.py` (Fig. 5). |
 
 ## Running with language models (API costs apply)
 
@@ -102,9 +101,6 @@ Notes:
 - **Public benchmark data:** The public-benchmark scripts (`src/layerb*.py`) require the MemoryAgentBench
   `Conflict_Resolution` parquet, which is not redistributed here. Place it at
   `data/public/MemoryAgentBench/data/Conflict_Resolution-00000-of-00001.parquet`.
-- **Main figure scripts:** Scripts under `final_figures/` read the CSV outputs produced by `analysis/` and `runs/parsed/`
-  (the published paper PDFs applied minor legend-label wording polish on top of `fig3_public_validity.py` and
-  `fig_public_llm.py` without changing plotted values).
 - **Legacy utilities:** `configs/models.yaml` (Codex CLI client) and `prompts/{read_aware_v1,visible_neutral_v1}.txt`
   are retained for completeness and are not used by any reported direct-API result.
 
