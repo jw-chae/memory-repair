@@ -1,108 +1,92 @@
-# memory-repair
+# When Does a Memory Descendant Need Repair?
 
-Code for *When Does a Memory Descendant Need Repair? Structural Lineage vs. Stale State in Persistent Agent Memory*
-(ICLR 2027; [arXiv:2611.35443](https://arxiv.org/abs/2611.35443)).
+Official code for **When Does a Memory Descendant Need Repair? Structural Lineage vs. Stale State in Persistent Agent Memory** (ICLR 2027).  
+[[Paper (arXiv:2611.35443)](https://arxiv.org/abs/2611.35443)]
 
-![Overview of structural lineage, update sensitivity, and stale stored state](assets/fig1_three_objects.png)
+![Overview](assets/fig1_three_objects.png)
 
-This repository contains the code for the study: the memory lifecycle simulator, repair operator,
-provenance conditions, episode and stress-family generators, experiment runners (`src/`, `configs/`, `prompts/`),
-and evaluation/simulation/ablation scripts (`analysis/`).
-Logged model runs (`runs/`), figure plotting scripts, and the external MemoryAgentBench parquet are not redistributed here.
+When an upstream source fact is corrected in a persistent LLM agent, downstream conclusions written earlier can stay active and mislead later answers. This codebase implements our controlled persistent-memory lifecycle, dependency-guided repair operator, provenance baselines (oracle structural, LLM material-support, value-agreement, minimal certificate, but-for, and matched random), and public multi-hop evaluation on MemoryAgentBench.
 
-## Quick checks (no model calls)
-
-### 1. Closed-loop lifecycle + coverage/certificate evaluation (~15 seconds)
+## Installation
 
 ```bash
 pip install -r requirements.txt
+```
+
+To run experiments with LLMs, copy `.env.example` to `.env` and add your `OPENAI_API_KEY` and/or `DEEPSEEK_API_KEY`. Model configurations are in `configs/second_reader.yaml`.
+
+## Quickstart (No API Calls)
+
+You can run the full closed-loop depth sweep locally with our deterministic symbolic reader (`trusting`) and compute structural/stale coverage and certificate containment:
+
+```bash
 python src/run_closed.py --family depth --reader trusting --seeds 0-49 --arms oracle,S0,cutoff,value,cert,rule
 python analysis/closed_eval.py --family depth
 ```
 
-`trusting` is a deterministic symbolic reader. `run_closed.py` generates the depth-sweep episodes into `data/` and
-writes every reader call and repair event to `runs/raw/v05_depth_trusting/<arm>.jsonl`, and `analysis/closed_eval.py`
-computes structural/update-sensitive/stale-state coverage, residual stale fraction, certificate containment, and
-re-derivations per episode. Expected output from `run_closed.py`:
+This generates the depth-sweep episodes in `data/` and writes logs to `runs/raw/v05_depth_trusting/`. Both `value` and `cert` reach 100% of stale states with roughly half the re-derivations of `oracle`, whereas `S0` (root-only correction) and `rule` (single-parent but-for) leave probe errors behind.
 
-```
-v05_depth_trusting oracle: cells=250 mean_probe_err=0.000
-v05_depth_trusting S0: cells=250 mean_probe_err=2.188
-v05_depth_trusting cutoff: cells=250 mean_probe_err=0.000
-v05_depth_trusting value: cells=250 mean_probe_err=0.000
-v05_depth_trusting cert: cells=250 mean_probe_err=0.000
-v05_depth_trusting rule: cells=250 mean_probe_err=0.360
-```
-
-What the arms do:
-
-- `oracle`: closure repair over correct structural provenance. It leaves no stale stored state.
-- `S0`: root-only correction (no descendant repair).
-- `cutoff`: early-cutoff propagation on oracle structural provenance.
-- `value`, `cert`, `rule`: value-agreement, minimal-certificate, and rule-based but-for provenance.
-
-Additional arms and provenance specs include `llm`, `matched:<seed>`, `rollback` (adapted support check), `S4`
-(withdraw-only), `drop:<p>`, `dropspur:<pm>:<ps>`, `implicit:<p>`, and `ctx:<w>`. See the docstrings of
-`src/run_closed.py` and `src/provenance.py`.
-
-### 2. Proposition 2 machine verification (Table 8, no model calls, ~5 minutes)
+To run the symbolic lifecycle verification of Proposition 2 (Table 8; takes a few minutes for 20,000 systems per rule family):
 
 ```bash
 python analysis/theorem_check.py
 ```
 
-Exhaustively checks the monotone value-agreement lemma over all 168 monotone Boolean functions on $n \le 4$ inputs,
-enumerates non-unate counterexamples, and runs 20,000-system random-DAG lifecycle simulations across unate, non-unate,
-arbitrary truth-table, and 3-valued numeric rule families (`analysis/review/theorem_check.json`).
+## Running LLM Experiments
 
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `src/lifecycle.py`, `src/provenance.py`, `src/attributor.py` | Lifecycle simulator, repair operator (`_audit`, `_graph_repair`, `_do_rederive`), provenance conditions (`observed_parents`), and LLM attributor wrapper. |
-| `src/generator.py`, `src/depth.py`, `src/gen_stress.py` | Programmatic base, depth-sweep ($D=1$–$5$), non-unate, and wide-graph episode generators (`gen_v1`). |
-| `src/reader.py`, `src/compat_reader.py`, `prompts/`, `configs/` | Prompt rendering, response cache, direct OpenAI/DeepSeek API clients, and frozen model settings. |
-| `src/run_closed.py`, `src/run_depth.py`, `src/run_second.py`, `src/run.py` | Controlled-testbed experiment runners (closed-loop, depth sweep, delay sweep, edge perturbations). |
-| `src/layerb*.py` | Public multi-hop and single-hop MemoryAgentBench runners (`layerb_prov2.py` for LLM attribution). |
-| `analysis/*.py` | Closed-loop/replay evaluators, bootstrap summarizers, `theorem_check.py` (Table 8), `phaseA_ablation.py` (§5.1), `prior_methods.py` (`MEMOREPAIR` min-cut, App. F), `cost_and_graph_stats.py` (App. E/H), `stronger_models.py` (App. I), and `public_summary.py` (App. D). |
-
-## Running with language models (API costs apply)
-
-API keys are read from environment variables (`OPENAI_API_KEY`, `DEEPSEEK_API_KEY`) or from a `.env` file; see
-`.env.example`. Direct-API model settings are fixed in `configs/second_reader.yaml`.
+### Controlled Testbed
 
 ```bash
-# Closed-loop depth sweep: D in {1,3,5} (Table 16) vs. all depths D=1..5 (Table 20, default)
+# Closed-loop depth sweep: D in {1,3,5} (Table 16) and D = 1..5 (Table 20)
 python src/run_closed.py --family depth --reader luna_api --seeds 0-49 --depths 1,3,5 --arms oracle,llm,value,cert,rule,matched:0,cutoff,rollback,S4 --tag D135
 python src/run_closed.py --family depth --reader deepseek --seeds 0-49 --arms oracle,llm,value,cert --tag all
 
-# Non-unate and wide branching stress families (Table 19)
+# Non-unate rules and wide branching graphs (Table 19)
 python src/run_closed.py --family nonunate --reader luna_api --seeds 0-49 --arms S0,oracle,value,cert,rule,llm
 python src/run_closed.py --family wide --reader deepseek --seeds 0-49 --arms S0,oracle,value,cert,rule,llm
 
-# Retrieval budget, distractor, and retrieval-miss sensitivity (Table 17)
+# Retrieval budget, distractor, and retrieval-miss sweeps (Table 17)
 python src/run_closed.py --family sens --reader luna_api --seeds 0-24 --k 8 --arms S0,oracle,value,llm --tag K8
 python src/run_closed.py --family sens --reader luna_api --seeds 0-24 --k 2 --miss 0.25 --arms S0,oracle,value,llm --tag miss25
 
-# Evaluate and summarize closed-loop runs (writes CSVs to analysis/review/)
+# Evaluate and summarize runs into analysis/review/
 python analysis/closed_eval.py --family depth
 python analysis/closed_summary.py depth
+```
 
-# Public multi-hop LLM attribution (Table 11; requires MemoryAgentBench parquet below)
+Use a distinct `--tag` when running different `--depths`, `--seeds`, or sensitivity flags under the same `(family, reader)` so earlier `.jsonl` logs are not overwritten.
+
+### Public Multi-Hop Benchmark (MemoryAgentBench)
+
+Download the MemoryAgentBench `Conflict_Resolution` parquet and place it at `data/public/MemoryAgentBench/data/Conflict_Resolution-00000-of-00001.parquet`, then run:
+
+```bash
 python src/layerb_prov2.py --reader luna_api --split mh_6k --order reversed
 python analysis/public_summary.py
 ```
 
-Notes:
+## Code Organization
 
-- **Output paths and `--tag`:** `src/run_closed.py` writes logs to `runs/raw/v05_<family>_<reader>[_<tag>]/<arm>.jsonl`.
-  Pass a distinct `--tag` whenever running different `--depths`, `--seeds`, `--k`, `--nd`, or `--miss` settings
-  within the same `(family, reader)` pair to avoid overwriting earlier logs.
-- **Public benchmark data:** The public-benchmark scripts (`src/layerb*.py`) require the MemoryAgentBench
-  `Conflict_Resolution` parquet, which is not redistributed here. Place it at
-  `data/public/MemoryAgentBench/data/Conflict_Resolution-00000-of-00001.parquet`.
-- **Legacy utilities:** `configs/models.yaml` (Codex CLI client) and `prompts/{read_aware_v1,visible_neutral_v1}.txt`
-  are retained for completeness and are not used by any reported direct-API result.
+```text
+src/
+  lifecycle.py       # Memory lifecycle simulator and reachability repair operator
+  provenance.py      # Provenance graphs (oracle, llm, value, cert, rule, matched, perturbations)
+  generator.py       # Base synthetic episode generator (gen_v1)
+  depth.py           # Depth-sweep chain construction (D = 1..5)
+  gen_stress.py      # Non-unate and wide branching graph families
+  reader.py          # Prompt rendering, caching, and reader clients
+  compat_reader.py   # Direct OpenAI / DeepSeek API client
+  attributor.py      # Material-support attributor wrapper
+  run_closed.py      # Main closed-loop runner
+  run_depth.py       # Replay-era depth sweep runner
+  run_second.py      # Delay and edge-perturbation runners
+  layerb*.py         # MemoryAgentBench single-hop, multi-hop, and LLM-attribution runners
+analysis/            # Coverage/certificate evaluation, bootstrap CIs, theorem check, and ablations
+configs/             # Frozen model and synthetic benchmark settings
+prompts/             # Reader prompt templates
+```
+
+Raw model logs (`runs/`) and plotting scripts are omitted to keep the repository lightweight.
 
 ## Citation
 
@@ -120,4 +104,4 @@ Notes:
 
 ## License
 
-MIT License — see `LICENSE`.
+This repository is released under the [MIT License](LICENSE).
