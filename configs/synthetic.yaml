@@ -1,0 +1,11 @@
+gen_version: gen_v1
+n_sources: 6
+claims_per_source: 4
+n_bad_roots: 6
+n_l1: 6
+n_l2: 3
+n_distractors_per_query: 4
+probe_t: 46
+delays: [2, 5, 10, 20]
+seeds_kill: [0, 9]        # 10 paired episodes (inclusive range)
+seeds_scale: [0, 49]

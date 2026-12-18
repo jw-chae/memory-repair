@@ -1,0 +1,14 @@
+# Frozen reader settings. Never change between conditions of one study.
+# Codex CLI reader configuration (not used by any reported result).
+# gpt-5.6-luna's lowest supported reasoning effort in Codex is "low" ("none" is not offered).
+primary:
+  backend: codex
+  codex_exe: tools/codex.exe
+  model: gpt-5.6-luna
+  reasoning_effort: low
+# Replications (only after the Luna Phase-1 kill test shows a stable phenomenon)
+terra:
+  backend: codex
+  codex_exe: tools/codex.exe
+  model: gpt-5.6-terra
+  reasoning_effort: low
